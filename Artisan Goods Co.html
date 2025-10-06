@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Showcase E-Commerce</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide Icons for aesthetic icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom styles for smooth transitions and backdrop */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        :root {
+            font-family: 'Inter', sans-serif;
+        }
+        .modal-container {
+            transition: opacity 0.3s ease-in-out;
+        }
+        .modal-content {
+            transform: scale(0.95);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .modal-container.open .modal-content {
+            transform: scale(1);
+        }
+        /* Hide modal by default */
+        .modal-container:not(.open) {
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+    <!-- Header -->
+    <header class="sticky top-0 bg-white shadow-md z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <h1 class="text-3xl font-bold text-indigo-700">Artisan Goods Co.</h1>
+            <button id="cart-button" class="relative p-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-full shadow-lg transition duration-150 ease-in-out focus:outline-none focus:ring-4 focus:ring-indigo-300">
+                <i data-lucide="shopping-cart" class="w-6 h-6"></i>
+                <span id="cart-count" class="absolute -top-1 -right-1 flex items-center justify-center h-5 w-5 bg-red-500 text-white text-xs font-bold rounded-full transition duration-150 ease-in-out opacity-0 transform scale-0">0</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <!-- Categories/Filters -->
+        <div id="filter-container" class="mb-8 flex flex-wrap gap-2 justify-center">
+            <button data-category="All" class="filter-btn bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium shadow-md hover:bg-indigo-800 transition duration-150">All Products</button>
+        </div>
+
+        <!-- Product Grid -->
+        <div id="product-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+            <!-- Product cards will be injected here by JavaScript -->
+        </div>
+    </main>
+
+    <!-- 1. Product Detail Modal -->
+    <div id="product-modal-container" class="modal-container fixed inset-0 z-50 bg-black bg-opacity-60 flex items-center justify-center p-4">
+        <div id="product-modal-content" class="modal-content bg-white w-full max-w-2xl rounded-xl shadow-2xl p-6 relative">
+            <button onclick="closeProductModal()" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800 transition duration-150">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <div id="product-modal-body" class="flex flex-col md:flex-row gap-6">
+                <!-- Content will be injected here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Shopping Cart Modal -->
+    <div id="cart-modal-container" class="modal-container fixed inset-0 z-50 bg-black bg-opacity-60 flex items-center justify-center p-4">
+        <div id="cart-modal-content" class="modal-content bg-white w-full max-w-lg rounded-xl shadow-2xl p-6 relative">
+            <button onclick="closeCartModal()" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800 transition duration-150">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <h2 class="text-2xl font-bold text-gray-800 mb-6 border-b pb-2">Your Shopping Cart</h2>
+            <div id="cart-items-list" class="max-h-96 overflow-y-auto pr-2">
+                <!-- Cart items will be injected here -->
+            </div>
+
+            <div class="mt-6 pt-4 border-t">
+                <div class="flex justify-between items-center text-xl font-bold mb-4">
+                    <span>Total:</span>
+                    <span id="cart-total">$0.00</span>
+                </div>
+                <button onclick="placeOrder()" id="checkout-button" class="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700 transition duration-150 disabled:bg-green-300">
+                    Place Order
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Order Confirmation Modal -->
+    <div id="confirmation-modal-container" class="modal-container fixed inset-0 z-50 bg-black bg-opacity-60 flex items-center justify-center p-4">
+        <div id="confirmation-modal-content" class="modal-content bg-white w-full max-w-md rounded-xl shadow-2xl p-6 text-center">
+            <i data-lucide="check-circle" class="w-16 h-16 text-green-500 mx-auto mb-4"></i>
+            <h2 class="text-3xl font-bold text-gray-800 mb-3">Order Placed!</h2>
+            <p class="text-gray-600 mb-6">Your order has been successfully placed. A representative will contact you shortly.</p>
+            <button onclick="closeConfirmationModal()" class="w-full bg-indigo-600 text-white py-2 rounded-lg font-medium hover:bg-indigo-700 transition duration-150">
+                Continue Shopping
+            </button>
+        </div>
+    </div>
+
+<script>
+    // Initialize Lucide Icons
+    lucide.createIcons();
+
+    // --- Product Data ---
+    const products = [
+        { id: 1, name: "Artisanal Coffee Blend", category: "Beverages", price: 15.00, image: "https://placehold.co/400x300/4F46E5/ffffff?text=Coffee", description: "A smooth, medium-roast blend with notes of caramel and hazelnut. Ethically sourced for the perfect morning ritual." },
+        { id: 2, name: "Handmade Leather Wallet", category: "Accessories", price: 55.00, image: "https://placehold.co/400x300/F97316/ffffff?text=Wallet", description: "Crafted from full-grain leather, built to last a lifetime. Minimalist design with maximum capacity." },
+        { id: 3, name: "Organic Lavender Soap", category: "Bath & Body", price: 8.50, image: "https://placehold.co/400x300/10B981/ffffff?text=Soap", description: "Soothing soap made with organic lavender and natural oils. Gentle on sensitive skin and smells divine." },
+        { id: 4, name: "Custom Engraved Pen", category: "Office", price: 30.00, image: "https://placehold.co/400x300/EF4444/ffffff?text=Pen", description: "A sleek metal pen, perfect for corporate gifting or personal use. Includes custom engraving." },
+        { id: 5, name: "Ceramic Planter Set (3)", category: "Home Decor", price: 42.00, image: "https://placehold.co/400x300/06B6D4/ffffff?text=Planters", description: "Set of three modern geometric ceramic planters. Perfect for succulents and adding a touch of green." },
+        { id: 6, name: "Small-Batch Jam Trio", category: "Food", price: 20.00, image: "https://placehold.co/400x300/6366F1/ffffff?text=Jam", description: "Three jars of our best-selling seasonal jams: strawberry, peach, and fig. Perfect on toast or ice cream." },
+        { id: 7, name: "Stainless Steel Tumbler", category: "Beverages", price: 22.00, image: "https://placehold.co/400x300/3B82F6/ffffff?text=Tumbler", description: "Keeps drinks hot for 6 hours and cold for 12. Eco-friendly and durable." },
+        { id: 8, name: "Wool Knit Scarf", category: "Accessories", price: 35.00, image: "https://placehold.co/400x300/FACC15/ffffff?text=Scarf", description: "Soft, breathable, and warm wool scarf. Hand-knitted with care." },
+    ];
+
+    // --- State Management ---
+    let cart = []; // Array of { productId, quantity, price, name }
+
+    // --- DOM Elements ---
+    const productGrid = document.getElementById('product-grid');
+    const filterContainer = document.getElementById('filter-container');
+    const cartCountSpan = document.getElementById('cart-count');
+    const cartModalContainer = document.getElementById('cart-modal-container');
+    const cartItemsList = document.getElementById('cart-items-list');
+    const cartTotalSpan = document.getElementById('cart-total');
+    const checkoutButton = document.getElementById('checkout-button');
+    const productModalContainer = document.getElementById('product-modal-container');
+    const productModalBody = document.getElementById('product-modal-body');
+    const confirmationModalContainer = document.getElementById('confirmation-modal-container');
+
+    // --- Helper Functions ---
+
+    /**
+     * Finds a product by its ID.
+     * @param {number} id
+     * @returns {object|undefined}
+     */
+    const getProductById = (id) => products.find(p => p.id === id);
+
+    /**
+     * Updates the floating cart icon count and visibility.
+     */
+    const updateCartDisplay = () => {
+        const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+        cartCountSpan.textContent = totalItems;
+
+        if (totalItems > 0) {
+            cartCountSpan.classList.remove('opacity-0', 'scale-0');
+            cartCountSpan.classList.add('opacity-100', 'scale-100');
+        } else {
+            cartCountSpan.classList.add('opacity-0', 'scale-0');
+            cartCountSpan.classList.remove('opacity-100', 'scale-100');
+        }
+
+        // Disable checkout button if cart is empty
+        checkoutButton.disabled = totalItems === 0;
+    };
+
+    /**
+     * Renders all product cards based on an optional category filter.
+     * @param {string} filter - The category to filter by, or 'All'.
+     */
+    const renderProducts = (filter = 'All') => {
+        productGrid.innerHTML = '';
+        const filteredProducts = products.filter(p => filter === 'All' || p.category === filter);
+
+        if (filteredProducts.length === 0) {
+             productGrid.innerHTML = '<p class="text-center text-gray-500 col-span-full py-10">No products found in this category.</p>';
+             return;
+        }
+
+        filteredProducts.forEach(product => {
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-xl shadow-lg hover:shadow-xl transition duration-300 overflow-hidden cursor-pointer';
+            card.onclick = () => showProductModal(product);
+
+            card.innerHTML = `
+                <img src="${product.image}" alt="${product.name}" class="w-full h-48 object-cover object-center transition duration-300 transform hover:scale-[1.02]">
+                <div class="p-5">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-indigo-500">${product.category}</span>
+                    <h3 class="mt-1 text-xl font-bold text-gray-900">${product.name}</h3>
+                    <p class="mt-2 text-2xl font-extrabold text-indigo-600">$${product.price.toFixed(2)}</p>
+                    <button class="mt-4 w-full bg-indigo-500 text-white py-2 rounded-lg font-medium hover:bg-indigo-600 transition duration-150" onclick="event.stopPropagation(); addToCart(${product.id})">
+                        Add to Cart
+                    </button>
+                </div>
+            `;
+            productGrid.appendChild(card);
+        });
+    };
+
+    /**
+     * Renders the filter buttons based on unique product categories.
+     */
+    const renderFilters = () => {
+        const categories = [...new Set(products.map(p => p.category))];
+        filterContainer.innerHTML = ''; // Clear existing filters
+
+        const allBtn = document.createElement('button');
+        allBtn.textContent = 'All Products';
+        allBtn.dataset.category = 'All';
+        allBtn.className = 'filter-btn px-4 py-2 rounded-lg font-medium shadow-md transition duration-150';
+        filterContainer.appendChild(allBtn);
+
+        categories.forEach(category => {
+            const btn = document.createElement('button');
+            btn.textContent = category;
+            btn.dataset.category = category;
+            btn.className = 'filter-btn px-4 py-2 rounded-lg font-medium shadow-md transition duration-150';
+            filterContainer.appendChild(btn);
+        });
+
+        // Add event listeners to all filter buttons
+        document.querySelectorAll('.filter-btn').forEach(button => {
+            button.addEventListener('click', (e) => {
+                const category = e.target.dataset.category;
+                document.querySelectorAll('.filter-btn').forEach(b => {
+                    b.classList.remove('bg-indigo-700', 'text-white');
+                    b.classList.add('bg-white', 'text-gray-700', 'border', 'hover:bg-gray-100');
+                });
+                e.target.classList.add('bg-indigo-700', 'text-white');
+                e.target.classList.remove('bg-white', 'text-gray-700', 'border', 'hover:bg-gray-100');
+                renderProducts(category);
+            });
+        });
+
+        // Initialize the 'All Products' button as active
+        document.querySelector('.filter-btn[data-category="All"]').click();
+    };
+
+
+    // --- Product Modal Logic (Modal 1) ---
+
+    /**
+     * Displays the detailed product modal.
+     * @param {object} product - The product object to display.
+     */
+    const showProductModal = (product) => {
+        productModalBody.innerHTML = `
+            <div class="md:w-1/2">
+                <img src="${product.image}" alt="${product.name}" class="rounded-xl shadow-lg w-full h-64 object-cover object-center">
+            </div>
+            <div class="md:w-1/2">
+                <span class="text-sm font-semibold uppercase tracking-wider text-indigo-500">${product.category}</span>
+                <h3 class="text-3xl font-bold text-gray-900 mt-1">${product.name}</h3>
+                <p class="text-4xl font-extrabold text-indigo-600 mt-3 mb-4">$${product.price.toFixed(2)}</p>
+                <p class="text-gray-600 mb-6">${product.description}</p>
+                <button class="w-full bg-indigo-600 text-white py-3 rounded-lg font-semibold hover:bg-indigo-700 transition duration-150 flex items-center justify-center gap-2" onclick="addToCart(${product.id}); closeProductModal()">
+                    <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                    Add to Cart
+                </button>
+            </div>
+        `;
+        // Re-initialize icons inside the modal
+        lucide.createIcons();
+        productModalContainer.classList.add('open');
+    };
+
+    /**
+     * Closes the detailed product modal.
+     */
+    const closeProductModal = () => {
+        productModalContainer.classList.remove('open');
+    };
+
+
+    // --- Cart Logic (Modal 2) ---
+
+    /**
+     * Adds an item to the cart or increments its quantity.
+     * @param {number} id - The product ID.
+     * @param {number} [quantity=1] - Quantity to add.
+     */
+    const addToCart = (id, quantity = 1) => {
+        const product = getProductById(id);
+        if (!product) return;
+
+        const existingItem = cart.find(item => item.productId === id);
+
+        if (existingItem) {
+            existingItem.quantity += quantity;
+        } else {
+            cart.push({
+                productId: id,
+                name: product.name,
+                price: product.price,
+                quantity: quantity
+            });
+        }
+        updateCartDisplay();
+        renderCartItems(); // Re-render cart if modal is open
+    };
+
+    /**
+     * Updates the quantity of an item in the cart.
+     * @param {number} id - The product ID.
+     * @param {number} newQuantity - The new quantity (must be > 0).
+     */
+    const updateCartQuantity = (id, newQuantity) => {
+        if (newQuantity <= 0) {
+            removeFromCart(id);
+            return;
+        }
+        const item = cart.find(i => i.productId === id);
+        if (item) {
+            item.quantity = newQuantity;
+        }
+        updateCartDisplay();
+        renderCartItems();
+    };
+
+    /**
+     * Removes an item completely from the cart.
+     * @param {number} id - The product ID.
+     */
+    const removeFromCart = (id) => {
+        cart = cart.filter(item => item.productId !== id);
+        updateCartDisplay();
+        renderCartItems();
+    };
+
+    /**
+     * Calculates and returns the total cost of the cart.
+     * @returns {number}
+     */
+    const calculateCartTotal = () => {
+        return cart.reduce((total, item) => total + (item.price * item.quantity), 0);
+    };
+
+    /**
+     * Renders the items inside the shopping cart modal.
+     */
+    const renderCartItems = () => {
+        cartItemsList.innerHTML = '';
+
+        if (cart.length === 0) {
+            cartItemsList.innerHTML = '<p class="text-center text-gray-500 py-6">Your cart is empty. Start adding some products!</p>';
+        } else {
+            cart.forEach(item => {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'flex justify-between items-center py-3 border-b last:border-b-0';
+                itemDiv.innerHTML = `
+                    <div class="flex flex-col">
+                        <span class="font-medium text-gray-900">${item.name}</span>
+                        <span class="text-sm text-gray-500">$${item.price.toFixed(2)} each</span>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <div class="flex items-center border border-gray-300 rounded-md">
+                            <button class="p-2 text-gray-600 hover:bg-gray-100 rounded-l-md" onclick="updateCartQuantity(${item.productId}, ${item.quantity - 1})">
+                                <i data-lucide="minus" class="w-4 h-4"></i>
+                            </button>
+                            <span class="px-3 text-gray-800">${item.quantity}</span>
+                            <button class="p-2 text-gray-600 hover:bg-gray-100 rounded-r-md" onclick="updateCartQuantity(${item.productId}, ${item.quantity + 1})">
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <span class="font-bold text-gray-900 w-16 text-right">$${(item.price * item.quantity).toFixed(2)}</span>
+                        <button class="p-1 text-red-500 hover:text-red-700 transition" onclick="removeFromCart(${item.productId})">
+                            <i data-lucide="trash-2" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                `;
+                cartItemsList.appendChild(itemDiv);
+            });
+             // Re-initialize icons inside the cart modal
+            lucide.createIcons();
+        }
+
+        cartTotalSpan.textContent = `$${calculateCartTotal().toFixed(2)}`;
+        updateCartDisplay();
+    };
+
+    /**
+     * Displays the shopping cart modal.
+     */
+    const showCartModal = () => {
+        renderCartItems();
+        cartModalContainer.classList.add('open');
+    };
+
+    /**
+     * Closes the shopping cart modal.
+     */
+    const closeCartModal = () => {
+        cartModalContainer.classList.remove('open');
+    };
+
+    // Attach listener to the main cart button
+    document.getElementById('cart-button').addEventListener('click', showCartModal);
+
+
+    // --- Checkout and Confirmation Logic (Modal 3) ---
+
+    /**
+     * Simulates placing an order. Clears the cart and shows the confirmation modal.
+     */
+    const placeOrder = () => {
+        if (cart.length === 0) return;
+
+        // Clear the cart state
+        cart = [];
+        updateCartDisplay();
+        closeCartModal();
+
+        // Show the order confirmation popup
+        confirmationModalContainer.classList.add('open');
+        lucide.createIcons(); // Re-initialize check icon
+    };
+
+    /**
+     * Closes the order confirmation modal.
+     */
+    const closeConfirmationModal = () => {
+        confirmationModalContainer.classList.remove('open');
+    };
+
+    // --- Initialization ---
+
+    /**
+     * Initializes the application on page load.
+     */
+    const initApp = () => {
+        renderFilters();
+        // Event listeners for closing modals with click outside
+        [productModalContainer, cartModalContainer, confirmationModalContainer].forEach(modal => {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.classList.remove('open');
+                }
+            });
+        });
+    };
+
+    window.onload = initApp;
+
+</script>
+</body>
+</html>
